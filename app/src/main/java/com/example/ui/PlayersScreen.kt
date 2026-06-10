@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +30,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Player
 import com.example.ui.theme.*
+
+enum class PlayerFilter {
+    ALL, A_M, N_Z
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,6 +135,86 @@ fun PlayersScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
+            // Search and filtering controls
+            var searchQuery by remember { mutableStateOf("") }
+            var playerFilter by remember { mutableStateOf(PlayerFilter.ALL) }
+
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search players...", color = Color.White.copy(alpha = 0.5f)) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = BadmintonYellow) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color.LightGray)
+                        }
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = BadmintonYellow,
+                    unfocusedBorderColor = BadmintonAppleGreen.copy(alpha = 0.5f),
+                    focusedContainerColor = CourtSurfaceDark,
+                    unfocusedContainerColor = CourtSurfaceDark
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("player_search_bar"),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp)
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PlayerFilter.values().forEach { filter ->
+                    val selected = playerFilter == filter
+                    val label = when (filter) {
+                        PlayerFilter.ALL -> "All"
+                        PlayerFilter.A_M -> "A – M"
+                        PlayerFilter.N_Z -> "N – Z"
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { playerFilter = filter },
+                        label = { Text(label, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = CourtSurfaceDark,
+                            labelColor = Color.LightGray,
+                            selectedContainerColor = BadmintonBrightGreen,
+                            selectedLabelColor = Color.White
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = BadmintonAppleGreen.copy(alpha = 0.3f),
+                            selectedBorderColor = BadmintonBrightGreen
+                        ),
+                        modifier = Modifier.testTag("player_filter_chip_${filter.name}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val filteredPlayersBySearch = remember(draftPlayers, searchQuery, playerFilter) {
+                draftPlayers.filter { player ->
+                    val matchesSearch = player.name.contains(searchQuery, ignoreCase = true)
+                    val matchesFilter = when (playerFilter) {
+                        PlayerFilter.ALL -> true
+                        PlayerFilter.A_M -> player.name.firstOrNull()?.uppercaseChar() in 'A'..'M'
+                        PlayerFilter.N_Z -> player.name.firstOrNull()?.uppercaseChar() in 'N'..'Z'
+                    }
+                    matchesSearch && matchesFilter
+                }
+            }
+
             // Players List
             if (draftPlayers.isEmpty()) {
                 Box(
@@ -146,6 +231,21 @@ fun PlayersScreen(
                         modifier = Modifier.padding(horizontal = 32.dp)
                     )
                 }
+            } else if (filteredPlayersBySearch.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No players match your search or filter.",
+                        color = BadmintonSoftGreen.copy(alpha = 0.6f),
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 32.dp)
+                    )
+                }
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -153,7 +253,7 @@ fun PlayersScreen(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(draftPlayers, key = { it.id }) { player ->
+                    items(filteredPlayersBySearch, key = { it.id }) { player ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()

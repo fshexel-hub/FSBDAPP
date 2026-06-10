@@ -234,6 +234,10 @@ fun TournamentScreen(
 
 // ---------------- SUB-SCREENS ----------------
 
+enum class MatchFilterState {
+    ALL, PENDING, COMPLETED
+}
+
 @Composable
 fun MatchListSubScreen(
     tournament: Tournament,
@@ -242,6 +246,32 @@ fun MatchListSubScreen(
 ) {
     val playerNames = remember(tournament.players) {
         tournament.players.associate { it.id to it.name }
+    }
+
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf(MatchFilterState.ALL) }
+
+    val filteredMatchesBySearch = remember(tournament.matches, playerNames, searchQuery, selectedFilter) {
+        tournament.matches.filter { match ->
+            val pA1 = playerNames[match.playerA1] ?: match.playerA1
+            val pA2 = playerNames[match.playerA2] ?: match.playerA2
+            val pB1 = playerNames[match.playerB1] ?: match.playerB1
+            val pB2 = playerNames[match.playerB2] ?: match.playerB2
+
+            val matchesSearch = searchQuery.isBlank() ||
+                pA1.contains(searchQuery, ignoreCase = true) ||
+                pA2.contains(searchQuery, ignoreCase = true) ||
+                pB1.contains(searchQuery, ignoreCase = true) ||
+                pB2.contains(searchQuery, ignoreCase = true)
+
+            val matchesFilter = when (selectedFilter) {
+                MatchFilterState.ALL -> true
+                MatchFilterState.PENDING -> match.status != MatchStatus.COMPLETED
+                MatchFilterState.COMPLETED -> match.status == MatchStatus.COMPLETED
+            }
+
+            matchesSearch && matchesFilter
+        }
     }
 
     LazyColumn(
@@ -279,12 +309,96 @@ fun MatchListSubScreen(
             }
         }
 
-        items(tournament.matches, key = { it.id }) { match ->
-            MatchCard(
-                match = match,
-                playerNames = playerNames,
-                onClick = { onMatchClick(match.id) }
+        // Search Bar Item
+        item {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search player name...", color = Color.White.copy(alpha = 0.5f)) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = BadmintonYellow) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search", tint = Color.LightGray)
+                        }
+                    }
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = BadmintonYellow,
+                    unfocusedBorderColor = BadmintonAppleGreen.copy(alpha = 0.3f),
+                    focusedContainerColor = CourtSurfaceDark,
+                    unfocusedContainerColor = CourtSurfaceDark
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("match_search_bar"),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp)
             )
+        }
+
+        // Filters ROW Item
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MatchFilterState.values().forEach { filter ->
+                    val selected = selectedFilter == filter
+                    val label = when (filter) {
+                        MatchFilterState.ALL -> "All"
+                        MatchFilterState.PENDING -> "Pending"
+                        MatchFilterState.COMPLETED -> "Completed"
+                    }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedFilter = filter },
+                        label = { Text(label, fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = CourtSurfaceDark,
+                            labelColor = Color.LightGray,
+                            selectedContainerColor = BadmintonBrightGreen,
+                            selectedLabelColor = Color.White
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = selected,
+                            borderColor = BadmintonAppleGreen.copy(alpha = 0.3f),
+                            selectedBorderColor = BadmintonBrightGreen
+                        ),
+                        modifier = Modifier.testTag("match_filter_chip_${filter.name}")
+                    )
+                }
+            }
+        }
+
+        if (filteredMatchesBySearch.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No matches match your search or filter criteria.",
+                        color = BadmintonSoftGreen.copy(alpha = 0.6f),
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            items(filteredMatchesBySearch, key = { it.id }) { match ->
+                MatchCard(
+                    match = match,
+                    playerNames = playerNames,
+                    onClick = { onMatchClick(match.id) }
+                )
+            }
         }
     }
 }
