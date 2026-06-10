@@ -1,0 +1,6 @@
+{
+  "name": "Faiz Badminton App",
+  "description": "An organizing app for badminton doubles matches, tracking scores, rankings, and tournament results offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
